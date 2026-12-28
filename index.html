@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H.D.P. Multijugador</title>
+  <style>
+    :root {
+      --bg: #0f0f12;
+      --card-dark: #18181f;
+      --card-light: #f8f8f5;
+      --accent: #e63946;
+      --accent-hover: #c92a37;
+      --text: #f1f1f1;
+      --muted: #a1a1aa;
+      --border: #2c2c35;
+      --success: #2a9d8f;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      margin: 8px 0 4px;
+      font-size: 2rem;
+      letter-spacing: 2px;
+    }
+    .subtitle {
+      text-align: center;
+      color: var(--muted);
+      margin: 0 0 20px;
+      font-size: 0.95rem;
+    }
+    .panel {
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    input, button, select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 1rem;
+      margin-top: 8px;
+    }
+    input {
+      background: #0b0b0e;
+      color: var(--text);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: #272730;
+      color: var(--text);
+    }
+    button.secondary:hover { background: #343440; }
+    button.success {
+      background: var(--success);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .row > * { flex: 1; margin-top: 0; }
+    .badge {
+      display: inline-block;
+      background: #272730;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .code-box {
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-align: center;
+      background: #0b0b0e;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--accent);
+      margin: 10px 0;
+    }
+    .black-card {
+      background: #000;
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 14px;
+      padding: 20px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin: 12px 0;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .white-card {
+      background: var(--card-light);
+      color: #111;
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 100px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 3px solid transparent;
+      transition: transform 0.1s ease, border-color 0.1s ease;
+    }
+    .white-card:hover { transform: translateY(-2px); }
+    .white-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(230, 57, 70, 0.35);
+    }
+    .white-card .tag {
+      font-size: 0.7rem;
+      color: #666;
+      text-transform: uppercase;
+      margin-top: 10px;
+    }
+    .player-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+    .player-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.95rem;
+    }
+    .hidden { display: none !important; }
+    .status-msg {
+      text-align: center;
+      color: #ffd166;
+      font-size: 0.95rem;
+      margin-top: 8px;
+    }
+    .config-warning {
+      background: #3d1d22;
+      border: 1px solid var(--accent);
+      color: #ffd7d9;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+    }
+    .small { font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>H.D.P.</h1>
+    <p class="subtitle">Multijugador en tiempo real · Salas privadas</p>
+
+    <div id="configWarning" class="config-warning hidden">
+      <strong>Falta pegar tu firebaseConfig:</strong> Abrí este archivo <code>index.html</code> con cualquier editor (o en GitHub directamente con el ícono del lápiz) y reemplazá las líneas donde dice <code>TU_API_KEY</code>, <code>TU_PROJECT_ID</code>, etc. con los datos que te dio Firebase.
+    </div>
+
+    <!-- PANTALLA 1: INICIO -->
+    <div id="screenHome" class="panel">
+      <label class="small">Tu nombre o apodo</label>
+      <input id="playerNameInput" type="text" placeholder="Ej: Vale" maxlength="18" />
+
+      <div style="margin-top:16px;">
+        <button id="btnCreateRoom">Crear sala nueva</button>
+      </div>
+
+      <hr style="border:0; border-top:1px solid var(--border); margin:18px 0;" />
+
+      <label class="small">¿Tenés un código de sala?</label>
+      <div class="row">
+        <input id="roomCodeInput" type="text" placeholder="Ej: HDP4" maxlength="4" style="text-transform:uppercase;" />
+        <button id="btnJoinRoom" class="secondary">Unirse</button>
+      </div>
+      <div id="homeError" class="status-msg"></div>
+    </div>
+
+    <!-- PANTALLA 2: LOBBY -->
+    <div id="screenLobby" class="panel hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="badge">Sala en espera</span>
+        <span id="lobbyCount" class="badge">0 jugadores</span>
+      </div>
+      <div class="code-box" id="lobbyCode">----</div>
+      <p class="small" style="text-align:center;">Pasale este código a tus amigos para que se unan desde sus celulares.</p>
+
+      <ul id="lobbyPlayers" class="player-list"></ul>
+
+      <div style="margin-top:14px;">
+        <button id="btnStartGame" class="success hidden">Empezar partida</button>
+        <p id="lobbyWaitText" class="small" style="text-align:center;">Esperando a que quien creó la sala empiece la partida...</p>
+      </div>
+      <button id="btnLeaveLobby" class="secondary" style="margin-top:8px;">Salir</button>
+    </div>
+
+    <!-- PANTALLA 3: JUEGO -->
+    <div id="screenGame" class="hidden">
+      <div class="panel" style="padding:12px 16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span class="badge">Sala: <strong id="gameRoomCode">----</strong></span>
+          <span class="badge">Ronda <strong id="gameRound">1</strong></span>
+          <span class="badge">H.D.P.: <strong id="gameJudgeName">---</strong></span>
+        </div>
+        <ul id="scoreboard" class="player-list" style="margin-top:8px;"></ul>
+      </div>
+
+      <div class="panel">
+        <div class="small" style="text-align:center;">Consigna (Carta negra)</div>
+        <div id="blackCardText" class="black-card">---</div>
+        <div id="roundStatus" class="status-msg"></div>
+
+        <!-- Zona de respuestas enviadas (para el HDP o fase de lectura) -->
+        <div id="submissionsArea" class="hidden" style="margin-top:14px;">
+          <div class="small" style="text-align:center;" id="submissionsHint">Respuestas recibidas:</div>
+          <div id="submissionsGrid" class="cards-grid"></div>
+        </div>
+
+        <!-- Botón de siguiente ronda -->
+        <div id="nextRoundArea" class="hidden" style="margin-top:14px;">
+          <div id="winnerBanner" class="status-msg" style="color:#2a9d8f; font-size:1.1rem; font-weight:700;"></div>
+          <button id="btnNextRound" class="success hidden" style="margin-top:10px;">Siguiente ronda</button>
+        </div>
+      </div>
+
+      <!-- Mano privada del jugador -->
+      <div id="handPanel" class="panel hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="small">Tu mano privada</span>
+          <span class="badge" id="handLimitBadge">Elegí 1</span>
+        </div>
+        <div id="handGrid" class="cards-grid"></div>
+        <button id="btnSubmitCard" style="margin-top:14px;" disabled>Enviar carta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (compatibilidad modular CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. PEGÁ ACÁ TU CONFIGURACIÓN DE FIREBASE (la que copiaste de la consola)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROJECT_ID.firebaseapp.com",
+      projectId: "TU_PROJECT_ID",
+      storageBucket: "TU_PROJECT_ID.appspot.com",
+      messagingSenderId: "TU_MESSAGING_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+
+    // =========================================================================
+    // 2. MAZO BASE (podés agregar o editar cartas acá mismo cuando quieras)
+    // =========================================================================
+    const BLACK_CARDS = [
+      "Lo que nunca falta en una previa argentina es ___.",
+      "La verdadera razón por la que llegué tarde hoy fue ___.",
+      "Mi peor cita empezó muy bien hasta que apareció ___.",
+      "En el grupo de WhatsApp de la familia alguien mandó ___.",
+      "Si tuviera un superpoder inútil sería ___.",
+      "El nuevo feriado nacional debería celebrar ___.",
+      "En mi currículum puse experiencia en ___.",
+      "El verdadero motivo por el que se cortó la luz fue ___.",
+      "Nada mata más el clima romántico que ___.",
+      "El secreto para sobrevivir al lunes es ___.",
+      "Para ahorrar plata este mes dejé de comprar ___.",
+      "Mi psicólogo se quedó en silencio cuando le conté sobre ___."
+    ];
+
+    const WHITE_CARDS = [
+      "Un audio de WhatsApp de 6 minutos",
+      "Mandar el meme al grupo equivocado",
+      "El vuelto en caramelos",
+      "Un mate lavado",
+      "Hacer contacto visual con el chofer del bondi",
+      "El wifi del vecino",
+      "Prometer que el lunes arranco el gym",
+      "Un tupper sin tapa",
+      "La milanesa de la abuela",
+      "Pagar con débito un alfajor",
+      "Llegar 40 minutos tarde y decir 'estoy a dos cuadras'",
+      "El vecino que taladra a las 8 AM un domingo",
+      "Una siesta de 4 horas que te deja desorientado",
+      "El pibe de las empanadas",
+      "Olvidar la contraseña de todo",
+      "La fila del banco a fin de mes",
+      "Un asado que se suspende por lluvia",
+      "Decir 'en cinco estoy' desde la ducha",
+      "Buscar el celular con la linterna del celular",
+      "El sticker perfecto para cada situación",
+      "Un feriado puente inventado",
+      "Quedarse sin batería con el 2%",
+      "Ponerle azúcar al mate amargo",
+      "Una charla incómoda en el ascensor",
+      "Ver el partido por una página pirata con 2 minutos de atraso",
+      "Comprar algo en cuotas sin saber cómo lo vas a pagar",
+      "Salir sin abrigo porque 'a la tarde refresca pero no tanto'",
+      "El clásico 'te aviso y organizamos'",
+      "Un perro salchicha con ropa",
+      "Tomar café a las 11 de la noche",
+      "Reírse en un momento completamente serio",
+      "La silla donde se acumula la ropa",
+      "Un mensaje que dice 'tenemos que hablar'",
+      "Aplaudir cuando aterriza el avión",
+      "Quedar atrapado en una reunión que podría ser un mail",
+      "El olor a lluvia",
+      "Pedir perdón cuando te chocan",
+      "Dormirse en el bondi y pasarse 10 paradas",
+      "El amigo que siempre se olvida la billetera",
+      "Una historia de Instagram con texto ilegible"
+    ];
+
+    // Estado local
+    let db = null;
+    let unsubRoom = null;
+    let myId = localStorage.getItem("hdp_uid") || ("u_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("hdp_uid", myId);
+    let myName = localStorage.getItem("hdp_name") || "";
+    let currentRoomCode = null;
+    let currentRoomData = null;
+    let selectedCardIdx = null;
+
+    const $ = (id) => document.getElementById(id);
+    if (myName) $("playerNameInput").value = myName;
+
+    // Verificar si pegaron las claves de Firebase
+    const isConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.includes("TU_API_KEY");
+    if (!isConfigured) {
+      $("configWarning").classList.remove("hidden");
+    } else {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+    }
+
+    function showScreen(screenId) {
+      ["screenHome", "screenLobby", "screenGame"].forEach(id => {
+        $(id).classList.toggle("hidden", id !== screenId);
+      });
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function genCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function setError(msg) {
+      $("homeError").textContent = msg || "";
+    }
+
+    // Crear sala
+    $("btnCreateRoom").addEventListener("click", async () => {
+      setError("");
+      if (!isConfigured) return setError("Primero pegá tu firebaseConfig dentro de index.html.");
+      const name = $("playerNameInput").value.trim();
+      if (!name) return setError("Escribí tu nombre primero.");
+      myName = name;
+      localStorage.setItem("hdp_name", myName);
+
+      const code = genCode();
+      const roomRef = doc(db, "rooms", code);
+      const initialData = {
+        code,
+        hostId: myId,
+        status: "lobby",
+        round: 1,
+        judgeIndex: 0,
+        blackDeck: shuffle(BLACK_CARDS),
+        whiteDeck: shuffle(WHITE_CARDS),
+        currentBlack: "",
+        submissions: {},
+        lastWinnerName: "",
+        lastWinnerCard: "",
+        playerOrder: [myId],
+        players: {
+          [myId]: { name: myName, score: 0, hand: [] }
+        }
+      };
+
+      try {
+        await setDoc(roomRef, initialData);
+        listenToRoom(code);
+      } catch (e) {
+        setError("Error al crear sala: " + e.message);
+      }
+    });
+
+    // Unirse a sala
+    $("btnJoinRoom").addEventListener("click", async () => {
+      setError("");
+      if (!isConfigured) return setError("Primero pegá tu firebaseConfig dentro de index.html.");
+      const name = $("playerNameInput").value.trim();
+      const code = $("roomCodeInput").value.trim().toUpperCase();
+      if (!name) return setError("Escribí tu nombre primero.");
+      if (code.length !== 4) return setError("El código tiene que tener 4 caracteres.");
+      myName = name;
+      localStorage.setItem("hdp_name", myName);
+
+      try {
+        const roomRef = doc(db, "rooms", code);
+        const snap = await getDoc(roomRef);
+        if (!snap.exists()) return setError("No existe ninguna sala con ese código.");
+        const data = snap.data();
+
+        const updates = {
+          [`players.${myId}.name`]: myName
+        };
+        if (!data.players[myId]) {
+          updates[`players.${myId}.score`] = 0;
+          updates[`players.${myId}.hand`] = [];
+          updates.playerOrder = [...data.playerOrder, myId];
+        }
+        await updateDoc(roomRef, updates);
+        listenToRoom(code);
+      } catch (e) {
+        setError("Error al unirse: " + e.message);
+      }
+    });
+
+    // Escuchar cambios en tiempo real
+    function listenToRoom(code) {
+      if (unsubRoom) unsubRoom();
+      currentRoomCode = code;
+      const roomRef = doc(db, "rooms", code);
+      unsubRoom = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        currentRoomData = snap.data();
+        render();
+      });
+    }
+
+    function render() {
+      const d = currentRoomData;
+      if (!d) return;
+
+      if (d.status === "lobby") {
+        showScreen("screenLobby");
+        $("lobbyCode").textContent = d.code;
+        const ids = d.playerOrder || [];
+        $("lobbyCount").textContent = `${ids.length} jugador${ids.length === 1 ? "" : "es"}`;
+        $("lobbyPlayers").innerHTML = ids.map(id => {
+          const p = d.players[id];
+          const crown = id === d.hostId ? " 👑" : "";
+          return `<li><span>${escapeHtml(p?.name || "Jugador")}${crown}</span><span class="small">Listo</span></li>`;
+        }).join("");
+
+        const isHost = d.hostId === myId;
+        $("btnStartGame").classList.toggle("hidden", !isHost);
+        $("lobbyWaitText").classList.toggle("hidden", isHost);
+        $("btnStartGame").disabled = ids.length < 2;
+        return;
+      }
+
+      // En juego
+      showScreen("screenGame");
+      $("gameRoomCode").textContent = d.code;
+      $("gameRound").textContent = d.round;
+
+      const ids = d.playerOrder || [];
+      const judgeId = ids[d.judgeIndex % ids.length];
+      const isJudge = judgeId === myId;
+      $("gameJudgeName").textContent = d.players[judgeId]?.name || "---";
+
+      // Tabla de puntajes
+      $("scoreboard").innerHTML = ids.map(id => {
+        const p = d.players[id];
+        const tag = id === judgeId ? " (H.D.P.)" : "";
+        return `<li><span>${escapeHtml(p?.name || "Jugador")}${tag}</span><strong>${p?.score || 0} pts</strong></li>`;
+      }).join("");
+
+      $("blackCardText").textContent = d.currentBlack || "---";
+
+      const expectedCount = Math.max(0, ids.length - 1);
+      const subs = d.submissions || {};
+      const subIds = Object.keys(subs);
+      const iSubmitted = Boolean(subs[myId]);
+
+      // Fase de resultados
+      if (d.status === "round_end") {
+        $("roundStatus").textContent = "Ronda terminada";
+        $("handPanel").classList.add("hidden");
+        $("submissionsArea").classList.add("hidden");
+        $("nextRoundArea").classList.remove("hidden");
+        $("winnerBanner").textContent = `🏆 Punto para ${d.lastWinnerName}: "${d.lastWinnerCard}"`;
+        $("btnNextRound").classList.toggle("hidden", !isJudge && d.hostId !== myId);
+        return;
+      }
+
+      $("nextRoundArea").classList.add("hidden");
+
+      // Estado de la ronda
+      if (subIds.length < expectedCount) {
+        $("roundStatus").textContent = isJudge
+          ? `Sos el H.D.P. de esta ronda. Esperando respuestas (${subIds.length}/${expectedCount})...`
+          : (iSubmitted
+              ? `Ya enviaste tu carta. Esperando al resto (${subIds.length}/${expectedCount})...`
+              : `Elegí una carta blanca de tu mano y enviala (${subIds.length}/${expectedCount}).`);
+        $("submissionsArea").classList.add("hidden");
+      } else {
+        $("roundStatus").textContent = isJudge
+          ? "¡Ya están todas! Elegí la respuesta ganadora."
+          : `Esperando a que ${d.players[judgeId]?.name} elija la ganadora...`;
+        $("submissionsArea").classList.remove("hidden");
+        $("submissionsHint").textContent = isJudge ? "Tocá una carta para darle el punto:" : "Respuestas enviadas:";
+
+        // Orden determinístico simple por id para no re-mezclar en cada render
+        const orderedSubIds = [...subIds].sort();
+        $("submissionsGrid").innerHTML = orderedSubIds.map(pid => {
+          const text = subs[pid];
+          return `<div class="white-card" data-winner-id="${pid}">
+            <span>${escapeHtml(text)}</span>
+            <span class="tag">${isJudge ? "Elegir ganadora" : "Anónima"}</span>
+          </div>`;
+        }).join("");
+
+        if (isJudge) {
+          document.querySelectorAll("[data-winner-id]").forEach(el => {
+            el.addEventListener("click", () => pickWinner(el.getAttribute("data-winner-id")));
+          });
+        }
+      }
+
+      // Mano privada
+      if (isJudge || iSubmitted) {
+        $("handPanel").classList.add("hidden");
+      } else {
+        $("handPanel").classList.remove("hidden");
+        const myHand = d.players[myId]?.hand || [];
+        $("handGrid").innerHTML = myHand.map((card, idx) => `
+          <div class="white-card ${selectedCardIdx === idx ? "selected" : ""}" data-card-idx="${idx}">
+            <span>${escapeHtml(card)}</span>
+            <span class="tag">Carta blanca</span>
+          </div>
+        `).join("");
+
+        document.querySelectorAll("[data-card-idx]").forEach(el => {
+          el.addEventListener("click", () => {
+            selectedCardIdx = Number(el.getAttribute("data-card-idx"));
+            $("btnSubmitCard").disabled = false;
+            render();
+          });
+        });
+      }
+    }
+
+    // Empezar partida
+    $("btnStartGame").addEventListener("click", async () => {
+      const d = currentRoomData;
+      if (!d) return;
+      let wDeck = [...d.whiteDeck];
+      let bDeck = [...d.blackDeck];
+      const updates = {
+        status: "playing",
+        round: 1,
+        judgeIndex: 0,
+        submissions: {},
+        currentBlack: bDeck.pop() || BLACK_CARDS[0]
+      };
+
+      for (const pid of d.playerOrder) {
+        const hand = [];
+        for (let i = 0; i < 6; i++) {
+          if (wDeck.length === 0) wDeck = shuffle(WHITE_CARDS);
+          hand.push(wDeck.pop());
+        }
+        updates[`players.${pid}.hand`] = hand;
+      }
+      updates.whiteDeck = wDeck;
+      updates.blackDeck = bDeck;
+
+      await updateDoc(doc(db, "rooms", currentRoomCode), updates);
+    });
+
+    // Enviar carta
+    $("btnSubmitCard").addEventListener("click", async () => {
+      const d = currentRoomData;
+      if (!d || selectedCardIdx === null) return;
+      const myHand = [...(d.players[myId]?.hand || [])];
+      const chosenCard = myHand.splice(selectedCardIdx, 1)[0];
+      selectedCardIdx = null;
+      $("btnSubmitCard").disabled = true;
+
+      await updateDoc(doc(db, "rooms", currentRoomCode), {
+        [`submissions.${myId}`]: chosenCard,
+        [`players.${myId}.hand`]: myHand
+      });
+    });
+
+    // Elegir ganador
+    async function pickWinner(winnerId) {
+      const d = currentRoomData;
+      const winnerName = d.players[winnerId]?.name || "Jugador";
+      const winnerCard = d.submissions[winnerId];
+      const newScore = (d.players[winnerId]?.score || 0) + 1;
+
+      await updateDoc(doc(db, "rooms", currentRoomCode), {
+        status: "round_end",
+        lastWinnerName: winnerName,
+        lastWinnerCard: winnerCard,
+        [`players.${winnerId}.score`]: newScore
+      });
+    }
+
+    // Siguiente ronda
+    $("btnNextRound").addEventListener("click", async () => {
+      const d = currentRoomData;
+      let wDeck = [...d.whiteDeck];
+      let bDeck = [...d.blackDeck];
+      if (bDeck.length === 0) bDeck = shuffle(BLACK_CARDS);
+
+      const updates = {
+        status: "playing",
+        round: d.round + 1,
+        judgeIndex: (d.judgeIndex + 1) % d.playerOrder.length,
+        submissions: {},
+        currentBlack: bDeck.pop()
+      };
+
+      for (const pid of d.playerOrder) {
+        const hand = [...(d.players[pid]?.hand || [])];
+        while (hand.length < 6) {
+          if (wDeck.length === 0) wDeck = shuffle(WHITE_CARDS);
+          hand.push(wDeck.pop());
+        }
+        updates[`players.${pid}.hand`] = hand;
+      }
+      updates.whiteDeck = wDeck;
+      updates.blackDeck = bDeck;
+
+      await updateDoc(doc(db, "rooms", currentRoomCode), updates);
+    });
+
+    $("btnLeaveLobby").addEventListener("click", () => {
+      if (unsubRoom) unsubRoom();
+      currentRoomCode = null;
+      currentRoomData = null;
+      showScreen("screenHome");
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
